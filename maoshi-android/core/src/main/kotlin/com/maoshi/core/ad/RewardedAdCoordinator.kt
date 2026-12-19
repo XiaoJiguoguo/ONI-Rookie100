@@ -1,5 +1,10 @@
 package com.maoshi.core.ad
 
+import com.maoshi.core.analytics.AnalyticsEvent
+import com.maoshi.core.analytics.AnalyticsEvents
+import com.maoshi.core.analytics.AnalyticsService
+import com.maoshi.core.analytics.NoOpAnalytics
+
 sealed interface RewardOutcome {
     /** 看完广告，奖励已发放 */
     data object Rewarded : RewardOutcome
@@ -26,6 +31,7 @@ class RewardedAdCoordinator(
     private val service: AdService,
     private val ledger: RewardLedger = RewardLedger(),
     private val frequencyCap: FrequencyCap = FrequencyCap(),
+    private val analytics: AnalyticsService = NoOpAnalytics,
 ) {
 
     fun request(placement: AdPlacement, callbackId: String, onOutcome: (RewardOutcome) -> Unit) {
@@ -45,11 +51,23 @@ class RewardedAdCoordinator(
                 try {
                     service.load(placement, callbackId) { result ->
                         when (result) {
-                            is LoadResult.Failed -> settle(RewardOutcome.Unavailable(result.reason))
-                            LoadResult.Ready -> show(placement, callbackId, ::settle)
+                            is LoadResult.Failed -> {
+                                track(
+                                    AnalyticsEvents.AD_LOAD,
+                                    placement,
+                                    "result" to "failed",
+                                    "reason" to result.reason,
+                                )
+                                settle(RewardOutcome.Unavailable(result.reason))
+                            }
+                            LoadResult.Ready -> {
+                                track(AnalyticsEvents.AD_LOAD, placement, "result" to "ready")
+                                show(placement, callbackId, ::settle)
+                            }
                         }
                     }
                 } catch (error: Exception) {
+                    track(AnalyticsEvents.AD_LOAD, placement, "result" to "error")
                     settle(RewardOutcome.Unavailable(error.message ?: "广告加载异常"))
                 }
             }
@@ -61,12 +79,15 @@ class RewardedAdCoordinator(
         callbackId: String,
         settle: (RewardOutcome) -> Unit,
     ) {
+        track(AnalyticsEvents.AD_SHOW, placement)
         try {
             service.show(placement, callbackId) { result ->
                 when (result) {
                     ShowResult.Completed ->
                         if (ledger.grantOnce(callbackId)) {
                             frequencyCap.consume(placement)
+                            track(AnalyticsEvents.AD_COMPLETE, placement)
+                            track(AnalyticsEvents.AD_REWARD, placement)
                             settle(RewardOutcome.Rewarded)
                         } else {
                             settle(RewardOutcome.Duplicate)
@@ -78,5 +99,9 @@ class RewardedAdCoordinator(
         } catch (error: Exception) {
             settle(RewardOutcome.Unavailable(error.message ?: "广告展示异常"))
         }
+    }
+
+    private fun track(name: String, placement: AdPlacement, vararg params: Pair<String, String>) {
+        analytics.track(AnalyticsEvent(name, mapOf("placement" to placement.name) + params))
     }
 }

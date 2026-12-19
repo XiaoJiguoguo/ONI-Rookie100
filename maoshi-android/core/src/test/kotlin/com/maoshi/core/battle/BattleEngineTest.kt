@@ -137,6 +137,30 @@ class BattleEngineTest {
     }
 
     @Test
+    fun `战败复活恢复一半生命并重抽手牌`() {
+        val lost = BattleEngine.endTurn(
+            newBattle(hand = listOf(clawStrike), drawPile = List(5) { eyeGlare }, playerHp = 5),
+            rng,
+        )
+        assertEquals(BattlePhase.LOST, lost.phase)
+
+        val revived = BattleEngine.revive(lost, rng)
+
+        assertEquals(BattlePhase.PLAYER_TURN, revived.phase)
+        assertEquals(BattleRules.PLAYER_MAX_HP / 2, revived.playerHp)
+        assertEquals(BattleRules.MAX_MANA, revived.mana)
+        assertEquals(0, revived.playerArmor)
+        assertEquals(BattleRules.DRAW_PER_TURN, revived.hand.size)
+    }
+
+    @Test
+    fun `未战败时复活无效`() {
+        val state = newBattle(hand = listOf(clawStrike))
+
+        assertEquals(state, BattleEngine.revive(state, rng))
+    }
+
+    @Test
     fun `手牌达到上限后不再抽牌`() {
         val state = newBattle(
             hand = List(9) { clawStrike } + scroll,

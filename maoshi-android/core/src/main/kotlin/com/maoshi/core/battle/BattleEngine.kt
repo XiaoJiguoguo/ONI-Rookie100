@@ -100,6 +100,23 @@ object BattleEngine {
         return draw(next, next.config.drawPerTurn, rng)
     }
 
+    /** 战败复活：恢复一半最大生命并重开一个玩家回合，敌人保持当前状态 */
+    fun revive(state: BattleState, rng: Random): BattleState {
+        if (state.phase != BattlePhase.LOST) return state
+        val next = state.copy(
+            playerHp = state.config.playerMaxHp / 2,
+            playerArmor = 0,
+            thorns = 0,
+            mana = state.config.maxMana,
+            cardsPlayedThisTurn = 0,
+            comboSequence = emptyList(),
+            hand = emptyList(),
+            discardPile = state.discardPile + state.hand,
+            phase = BattlePhase.PLAYER_TURN,
+        )
+        return draw(next, next.config.drawPerTurn, rng)
+    }
+
     private fun applyEffect(state: BattleState, effect: Effect, rng: Random): BattleState =
         when (effect) {
             is Effect.Damage -> damageEnemy(state, effect.amount)

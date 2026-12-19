@@ -1,5 +1,6 @@
 package com.maoshi.core.ad
 
+import com.maoshi.core.storage.InMemoryKeyValueStore
 import java.time.LocalDate
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -40,5 +41,28 @@ class FrequencyCapTest {
 
         assertTrue(cap.canConsume(AdPlacement.REVIVE))
         assertEquals(1, cap.remaining(AdPlacement.REVIVE))
+    }
+
+    @Test
+    fun `计数可持久化到存储`() {
+        val store = InMemoryKeyValueStore()
+        val day = LocalDate.of(2026, 12, 20)
+        FrequencyCap(dailyLimit = 2, store = store, today = { day }).consume(AdPlacement.REVIVE)
+
+        val reopened = FrequencyCap(dailyLimit = 2, store = store, today = { day })
+
+        assertEquals(1, reopened.remaining(AdPlacement.REVIVE))
+    }
+
+    @Test
+    fun `持久化后跨天重置`() {
+        val store = InMemoryKeyValueStore()
+        var day = LocalDate.of(2026, 12, 20)
+        FrequencyCap(dailyLimit = 1, store = store, today = { day }).consume(AdPlacement.REVIVE)
+
+        day = day.plusDays(1)
+        val reopened = FrequencyCap(dailyLimit = 1, store = store, today = { day })
+
+        assertEquals(1, reopened.remaining(AdPlacement.REVIVE))
     }
 }
