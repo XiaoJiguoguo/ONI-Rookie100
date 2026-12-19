@@ -27,4 +27,6 @@ data class BattleState(
     val comboSequence: List<Tag>,
     val turn: Int,
     val phase: BattlePhase,
+    /** 战报：按时间追加，最新在末尾 */
+    val log: List<String> = emptyList(),
 )

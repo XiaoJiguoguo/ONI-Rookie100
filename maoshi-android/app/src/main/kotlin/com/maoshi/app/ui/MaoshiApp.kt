@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -26,7 +27,9 @@ import androidx.compose.ui.unit.dp
 import com.maoshi.app.GameServices
 import com.maoshi.core.ad.RewardOutcome
 import com.maoshi.core.battle.BattleEngine
+import com.maoshi.core.battle.BattleState
 import com.maoshi.core.battle.EnemyIntent
+import com.maoshi.core.combo.ComboRegistry
 import com.maoshi.core.build.Hero
 import com.maoshi.core.build.Heroes
 import com.maoshi.core.meta.MetaProgress
@@ -219,9 +222,27 @@ private fun BattleScreen(
             style = MaterialTheme.typography.bodySmall,
         )
 
+        Text("战报")
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFFF2F2F5))
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            battle.log.takeLast(LOG_LINES).forEach { line ->
+                Text(line, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
         Text("手牌（点击出牌）")
         battle.hand.forEachIndexed { index, card ->
+            val playable = BattleEngine.canPlay(battle, index)
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(if (playable) Color(0xFFE8E6FF) else Color(0xFFF0F0F0))
+                    .padding(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -229,11 +250,13 @@ private fun BattleScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(card.name)
                     Text(cardText(card), style = MaterialTheme.typography.bodySmall)
+                    comboHint(battle, card)?.let { hint ->
+                        Text(hint, style = MaterialTheme.typography.bodySmall, color = Color(0xFF4B3FE3))
+                    }
                 }
-                Button(
-                    onClick = { onPlay(index) },
-                    enabled = BattleEngine.canPlay(battle, index),
-                ) { Text("出牌 ${BattleEngine.cost(battle, index)}") }
+                Button(onClick = { onPlay(index) }, enabled = playable) {
+                    Text("出牌 ${BattleEngine.cost(battle, index)}")
+                }
             }
         }
 
@@ -331,6 +354,16 @@ private fun Swatch(color: Color, size: Int) {
             .size(size.dp)
             .background(color),
     )
+}
+
+private const val LOG_LINES = 8
+
+/** 这张牌打出去能否凑成连招 */
+private fun comboHint(battle: BattleState, card: CardDef): String? {
+    val tag = card.tag ?: return null
+    val window = (battle.comboSequence + tag).takeLast(3)
+    val recipe = ComboRegistry.recipes.firstOrNull { it.sequence == window } ?: return null
+    return "可触发「${recipe.derivedCard.name}」"
 }
 
 private fun tagColor(card: CardDef): Color = when (card.tag) {
