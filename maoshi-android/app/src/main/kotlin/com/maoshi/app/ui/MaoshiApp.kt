@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -203,22 +204,46 @@ private fun BattleScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Swatch(Color(0xFFB3261E), 56)
-            Column {
-                Text("${battle.enemy.def.name}　生命 ${battle.enemy.hp} / ${battle.enemy.def.maxHp}")
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text("${battle.enemy.def.name}　护甲 ${battle.enemy.armor}")
+                Bar(battle.enemy.hp, battle.enemy.def.maxHp, Color(0xFFB3261E))
                 Text(
-                    "护甲 ${battle.enemy.armor}　意图：${intentText(battle.enemy.intent)}",
+                    "生命 ${battle.enemy.hp} / ${battle.enemy.def.maxHp}",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(
+                    "意图：${intentText(battle.enemy.intent)}　下回合：${intentText(battle.enemy.nextIntent)}",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
         }
 
-        Text(
-            "生命 ${battle.playerHp} / ${battle.config.playerMaxHp}　" +
-                "护甲 ${battle.playerArmor}　内力 ${battle.mana} / ${battle.config.maxMana}",
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("你　护甲 ${battle.playerArmor}　反伤 ${battle.thorns}")
+            Bar(battle.playerHp, battle.config.playerMaxHp, Color(0xFF2E7D32))
+            Text(
+                "生命 ${battle.playerHp} / ${battle.config.playerMaxHp}",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text("内力", style = MaterialTheme.typography.bodySmall)
+                ManaDots(battle.mana, battle.config.maxMana)
+            }
+        }
+
         Text(
             "连招窗口：${battle.comboSequence.joinToString("→") { it.label }.ifEmpty { "空" }}　" +
                 "本回合已出 ${battle.cardsPlayedThisTurn} 张",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            "牌库 ${battle.drawPile.size}　弃牌 ${battle.discardPile.size}　消耗 ${battle.exhausted.size}",
             style = MaterialTheme.typography.bodySmall,
         )
 
@@ -344,6 +369,36 @@ private fun SettlementScreen(
             Text(if (state.doubled) "已翻倍" else "看广告翻倍")
         }
         Button(onClick = onExit) { Text("返回局外") }
+    }
+}
+
+@Composable
+private fun Bar(value: Int, max: Int, color: Color) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(8.dp)
+            .background(Color(0xFFE0E0E0)),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(fraction = if (max <= 0) 0f else (value.toFloat() / max).coerceIn(0f, 1f))
+                .height(8.dp)
+                .background(color),
+        )
+    }
+}
+
+@Composable
+private fun ManaDots(mana: Int, max: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        repeat(max) { index ->
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .background(if (index < mana) Color(0xFF4B3FE3) else Color(0xFFE0E0E0)),
+            )
+        }
     }
 }
 
