@@ -4,10 +4,17 @@ import com.maoshi.core.model.CardDef
 import com.maoshi.core.model.Tag
 
 /** 记录本回合已打出牌的标签序列，命中配方时给出衍生猫招 */
-class ComboTracker(private val recipes: List<ComboRecipe> = ComboRegistry.recipes) {
+class ComboTracker(
+    private val recipes: List<ComboRecipe> = ComboRegistry.recipes,
+    initial: List<Tag> = emptyList(),
+) {
 
     private val windowSize = recipes.maxOf { it.sequence.size }
     private val buffer = ArrayDeque<Tag>()
+
+    init {
+        initial.takeLast(windowSize).forEach { buffer.addLast(it) }
+    }
 
     /** 当前窗口内的标签序列 */
     val sequence: List<Tag> get() = buffer.toList()
